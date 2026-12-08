@@ -69,6 +69,11 @@ ___TEMPLATE_PARAMETERS___
         "displayName": "Tag will attempt to parse cookie/event data but you can provide those parameter explicitly, at least one identifier is needed for a successful request. The tag automatically collects the following fields in this order of precedence: <ul><li><b>Email</b> — (1) manual override, (2) <i>user_data.sha256_email_address</i>, (3) <i>eventModel.email</i>, (4) <i>user_data.email_address</i>, (5) <i>user_data.email</i>, (6) <i>eventModel.user_email_auto</i> (GTM User-Provided Data variable, AUTO mode), (7) <i>user_provided_data_automatic.email</i>. If not already SHA256-hashed, it will be hashed automatically before being sent.</li><li><b>IP Address</b> — (1) manual override, (2) <i>user_data.ip_address</i>, (3) <i>eventModel.ip_override</i> (auto-captured by the GA4 server-side client).</li><li><b>Hashed IP Address</b> — (1) manual override, (2) <i>user_data.sha256_ip_address</i>. Provide an IPv4 address already hashed using SHA256 as a 64-character hexadecimal string.</li></ul>"
       },
       {
+        "type": "LABEL",
+        "name": "phoneLabel",
+        "displayName": "<b>Phone Number (plaintext or SHA256)</b> — (1) manual phone override, (2) <i>user_data.sha256_phone_number</i>, (3) <i>user_data.phone_number</i>. Supply a 64-character hexadecimal SHA256 hash, or an international phone number beginning with + and its country calling code (at most 15 digits). Spaces, parentheses, hyphens, and dots are removed; the leading + is removed before SHA256 hashing. For example, +1 (650) 555-1212 is hashed as 16505551212. National numbers without + and a calling code are not accepted. Prehashed values are sent unchanged; their original normalization cannot be checked."
+      },
+      {
         "type": "SIMPLE_TABLE",
         "name": "userIds",
         "simpleTableColumns": [
@@ -81,6 +86,10 @@ ___TEMPLATE_PARAMETERS___
               {
                 "value": "email",
                 "displayValue": "SHA256_EMAIL"
+              },
+              {
+                "value": "phone",
+                "displayValue": "Phone Number (plaintext or SHA256)"
               },
               {
                 "value": "linkedinFirstPartyId",
@@ -252,7 +261,7 @@ const makeTableMap = require('makeTableMap');
 
 // Constants
 const CONV_API_ENDPOINT = "https://api.linkedin.com/rest/conversionEvents/";
-const linkedin_api_version = '202610'; // LinkedIn API version (valid for 1 year from release)
+const linkedin_api_version = '202611'; // LinkedIn API version (valid for 1 year from release)
 
 // Input / Event Data Setup
 const eventModel = getAllEventData();
@@ -325,7 +334,7 @@ if (conversionValue.currencyCode !== "" && conversionValue.amount > 0) {
 if (validateUserData()) {
     sendConversionToLinkedIn();
 } else {
-    logToConsole('No conversion event was sent to CAPI. Provide a user identifier (email, LinkedIn UUID, Acxiom, Oracle, plaintext or SHA256 IP address, or Google AID), or both a first and last name (plaintext or SHA256).');
+    logToConsole('No conversion event was sent to CAPI. Provide a user identifier (email, phone, LinkedIn UUID, Acxiom, Oracle, plaintext or SHA256 IP address, or Google AID), or both a first and last name (plaintext or SHA256).');
     return data.gtmOnFailure();
 }
 
@@ -391,6 +400,10 @@ function getUserIds() {
         {
             idType: 'GOOGLE_AID',
             idValue: getGoogleAid()
+        },
+        {
+            idType: 'SHA256_PHONE',
+            idValue: getUserPhone()
         }
     ];
 
@@ -416,6 +429,30 @@ function getUserEmail() {
 
 function getUserDataHashedEmail() {
     return user_data && user_data.sha256_email_address ? user_data.sha256_email_address : '';
+}
+
+function getUserPhone() {
+    const values = [userIdsOverride.phone, user_data.sha256_phone_number, user_data.phone_number];
+    for (let value of values) {
+        if (value !== undefined && value !== null && value !== '') {
+            return hashPhone(value);
+        }
+    }
+    return '';
+}
+
+function hashPhone(value) {
+    if (getType(value) === 'string') {
+        if (value.length === 64 && isHashed(value)) return value;
+        const normalized = value.trim().split(' ').join('').split('-').join('')
+            .split('(').join('').split(')').join('').split('.').join('');
+        // Require an explicit calling code; national numbers cannot be normalized safely.
+        if (normalized.match('^\\+[1-9][0-9]{1,14}$') !== null) {
+            return sha256Sync(normalized.substring(1), { outputEncoding: 'hex' });
+        }
+    }
+    logToConsole('Ignoring invalid phone: expected an international number beginning with + (at most 15 digits), or exactly 64 hexadecimal SHA256 characters.');
+    return '';
 }
 
 function getAcxiomId() {

@@ -69,7 +69,7 @@ test('hashed overrides reach the API unchanged and take precedence over event ha
     });
     assert.equal(requests.length, 1);
     const { body, options } = requests[0];
-    assert.equal(options.headers['LinkedIn-Version'], '202610');
+    assert.equal(options.headers['LinkedIn-Version'], '202611');
     assert.equal(body.user.userInfo.hashedFirstName, firstNameHash);
     assert.equal(body.user.userInfo.hashedLastName, lastNameHash);
     assert.equal(body.user.userInfo.firstName, undefined);
@@ -250,4 +250,123 @@ test('uppercase hexadecimal hashes are accepted unchanged', () => {
         { idType: 'SHA256_IP_ADDRESS', idValue: ipHash.toUpperCase() }
     ]);
     assert.deepEqual(logs, []);
+});
+
+test('plaintext international phones are normalized and hashed and qualify alone', () => {
+    for (const phone of [
+        '+16505551212',
+        ' +1 (650) 555-1212 ',
+        '+1.650.555.1212',
+        '+44 20 7946 0958',
+        '+123456789012345'
+    ]) {
+        const { requests, logs, callbacks } = runTemplate({
+            user_data: { phone_number: phone }
+        });
+        const digits = phone.replace(/[^0-9]/g, '');
+        assert.equal(requests.length, 1);
+        assert.deepEqual(requests[0].body.user.userIds, [
+            { idType: 'SHA256_PHONE', idValue: hash(digits) }
+        ]);
+        assert.equal(requests[0].options.headers['LinkedIn-Version'], '202611');
+        assert.deepEqual(logs, []);
+        assert.deepEqual(callbacks, { success: 1, failure: 0 });
+    }
+});
+
+test('phone overrides accept hashes and plaintext and take precedence over event fields', () => {
+    for (const value of ['+1 (650) 555-1212', hash('16505551212').toUpperCase()]) {
+        const { requests } = runTemplate({
+            user_data: {
+                sha256_phone_number: hash('442079460958'),
+                phone_number: '+44 20 7946 0958'
+            }
+        }, { userIds: [{ name: 'phone', value }] });
+        assert.deepEqual(requests[0].body.user.userIds, [
+            {
+                idType: 'SHA256_PHONE',
+                idValue: value.startsWith('+') ? hash('16505551212') : value
+            }
+        ]);
+    }
+});
+
+test('prehashed phones from either event field pass through unchanged', () => {
+    for (const field of ['sha256_phone_number', 'phone_number']) {
+        for (const value of [hash('16505551212'), hash('16505551212').toUpperCase()]) {
+            const { requests, logs } = runTemplate({ user_data: { [field]: value } });
+            assert.deepEqual(requests[0].body.user.userIds, [
+                { idType: 'SHA256_PHONE', idValue: value }
+            ]);
+            assert.deepEqual(logs, []);
+        }
+    }
+    const { requests } = runTemplate({
+        user_data: {
+            sha256_phone_number: hash('16505551212'),
+            phone_number: '+44 20 7946 0958'
+        }
+    });
+    assert.deepEqual(requests[0].body.user.userIds, [
+        { idType: 'SHA256_PHONE', idValue: hash('16505551212') }
+    ]);
+});
+
+test('invalid phones are omitted without leaking values or qualifying an event', () => {
+    for (const value of [
+        '(650) 555-1212', '6505551212', '16505551212', '+06505551212',
+        '+1', '+1234567890123456', '+1 650 555 1212 ext 9', '+1/650/555/1212',
+        '++16505551212', '+1 650 CALL NOW', 'a'.repeat(63), 'a'.repeat(65),
+        'g'.repeat(64), ' ' + hash('16505551212'), hash('16505551212') + '\n',
+        16505551212, 0, false, ['+16505551212'], { phone: '+16505551212' }, '   '
+    ]) {
+        const { requests, logs, callbacks } = runTemplate({
+            user_data: { phone_number: value }
+        });
+        assert.equal(requests.length, 0);
+        assert.deepEqual(callbacks, { success: 0, failure: 1 });
+        assert.equal(logs.length, 2);
+        assert.equal(logs[0], 'Ignoring invalid phone: expected an international number beginning with + (at most 15 digits), or exactly 64 hexadecimal SHA256 characters.');
+        assert.ok(logs[1].startsWith('No conversion event was sent'));
+    }
+});
+
+test('invalid selected phone values do not fall back and preserve other identifiers', () => {
+    for (const overrides of [
+        { userIds: [{ name: 'phone', value: 'invalid' }] },
+        {}
+    ]) {
+        const { requests, logs } = runTemplate({
+            user_data: {
+                sha256_phone_number: overrides.userIds ? hash('16505551212') : 'invalid',
+                phone_number: '+1 (650) 555-1212',
+                sha256_ip_address: ipHash
+            }
+        }, overrides);
+        assert.equal(requests.length, 1);
+        assert.deepEqual(requests[0].body.user.userIds, [
+            { idType: 'SHA256_IP_ADDRESS', idValue: ipHash }
+        ]);
+        assert.equal(logs.length, 1);
+        assert.ok(logs[0].startsWith('Ignoring invalid phone'));
+    }
+});
+
+test('phone coexists with existing identifiers and empty values remain optional', () => {
+    const { requests } = runTemplate({
+        user_data: { email: 'mike@example.com', phone_number: '+16505551212' }
+    });
+    assert.deepEqual(requests[0].body.user.userIds, [
+        { idType: 'SHA256_EMAIL', idValue: hash('mike@example.com') },
+        { idType: 'SHA256_PHONE', idValue: hash('16505551212') }
+    ]);
+    for (const value of [undefined, null, '']) {
+        const { requests, logs } = runTemplate({
+            user_data: { phone_number: value, sha256_ip_address: ipHash }
+        });
+        assert.deepEqual(requests[0].body.user.userIds, [
+            { idType: 'SHA256_IP_ADDRESS', idValue: ipHash }
+        ]);
+        assert.deepEqual(logs, []);
+    }
 });
