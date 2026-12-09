@@ -2,7 +2,7 @@ homepage: "https://www.linkedin.com"
 documentation: "https://learn.microsoft.com/en-us/linkedin/marketing/integrations/ads-reporting/conversions-api"
 versions:
   # Latest version
-  - sha: 9b656265b517d6f57a06dc77fbdc203c927f5ec2
+  - sha: f1817cef56fceebfca27e3b4dfeb72d3bf7268d3
     changeNotes: Adds SHA256_PHONE support with plaintext phone normalization, hashing, and prehashed input validation. Updates LinkedIn API version to 202611.
   # Older versions
   - sha: 1685785062694a9840dcc6f4ac7e5224868497df
