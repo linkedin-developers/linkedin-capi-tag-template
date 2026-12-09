@@ -71,7 +71,7 @@ ___TEMPLATE_PARAMETERS___
       {
         "type": "LABEL",
         "name": "phoneLabel",
-        "displayName": "<b>Phone Number (plaintext or SHA256)</b> — (1) manual phone override, (2) <i>user_data.sha256_phone_number</i>, (3) <i>user_data.phone_number</i>. Supply a 64-character hexadecimal SHA256 hash, or an international phone number beginning with + and its country calling code (at most 15 digits). Spaces, parentheses, hyphens, and dots are removed; the leading + is removed before SHA256 hashing. For example, +1 (650) 555-1212 is hashed as 16505551212. National numbers without + and a calling code are not accepted. Prehashed values are sent unchanged; their original normalization cannot be checked."
+        "displayName": "<ul><li><b>Phone Number (plaintext or SHA256)</b> — (1) manual phone override, (2) <i>user_data.sha256_phone_number</i>, (3) <i>user_data.phone_number</i>. Supply a 64-character hexadecimal SHA256 hash, or an international phone number beginning with + and its country calling code (at most 15 digits). Spaces, parentheses, hyphens, and dots are removed; the leading + is removed before SHA256 hashing. For example, +1 (650) 555-1212 is hashed as 16505551212. National numbers without + and a calling code are not accepted. Prehashed values are sent unchanged; their original normalization cannot be checked.</li></ul>"
       },
       {
         "type": "SIMPLE_TABLE",
@@ -86,10 +86,6 @@ ___TEMPLATE_PARAMETERS___
               {
                 "value": "email",
                 "displayValue": "SHA256_EMAIL"
-              },
-              {
-                "value": "phone",
-                "displayValue": "Phone Number (plaintext or SHA256)"
               },
               {
                 "value": "linkedinFirstPartyId",
@@ -114,6 +110,10 @@ ___TEMPLATE_PARAMETERS___
               {
                 "value": "googleAid",
                 "displayValue": "GOOGLE_AID"
+              },
+              {
+                "value": "phone",
+                "displayValue": "Phone Number (plaintext or SHA256)"
               }
             ]
           },
