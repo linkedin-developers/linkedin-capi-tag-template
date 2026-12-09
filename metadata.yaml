@@ -2,9 +2,11 @@ homepage: "https://www.linkedin.com"
 documentation: "https://learn.microsoft.com/en-us/linkedin/marketing/integrations/ads-reporting/conversions-api"
 versions:
   # Latest version
+  - sha: f1817cef56fceebfca27e3b4dfeb72d3bf7268d3
+    changeNotes: Adds SHA256_PHONE support with plaintext phone normalization, hashing, and prehashed input validation. Updates LinkedIn API version to 202611.
+  # Older versions
   - sha: 1685785062694a9840dcc6f4ac7e5224868497df
     changeNotes: Adds hashed first name, last name, and IP address support with format validation. Updates LinkedIn API version to 202610.
-  # Older versions
   - sha: 430369e816c3fcfc824913dda0706e290a0db5f5
     changeNotes: Calls data.gtmOnFailure() when required user data is missing and on HTTP request errors, instead of leaving the tag pending.
   - sha: 1bf7fef45965dc4b825c6b1425dadc3fe9e79f31
